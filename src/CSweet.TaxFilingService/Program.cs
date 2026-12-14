@@ -97,7 +97,7 @@ namespace CSweet.TaxFilingService
             });
             var api = app.MapGroup(Protocol.Root);
             api.MapGet("/info", () => new ServiceInfo(credentials.Instance, Protocol.Simulation,
-                Protocol.Version, ["2026/" + Rules.Hash], Rules.Jurisdictions.ToArray()));
+                Protocol.Version, Rules.Editions.Select(e => e.Key).ToArray(), Rules.Jurisdictions.ToArray()));
             api.MapGet("/changes", (HttpContext c, long? after, SubmissionFlow flow) => flow.Changes(Actor(c), after ?? 0));
             api.MapGet("/submissions/{id:guid}", (HttpContext c, Guid id, SubmissionFlow flow) => flow.Read(Actor(c), id));
             api.MapPost("/submissions", async (HttpContext c, SubmissionFlow flow) =>

@@ -1,8 +1,10 @@
 # CSweet.TaxFilingService
 
-**0.1.0 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
+**0.2.0 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
 
 A single operator can run this service on its own network. It needs no C-Sweet account, public callback, external tax provider, inference service or C-Sweet cloud connection. A client chooses a specific origin and operator ID. The service opens a local SQLite database. It accepts the structured numbers from TaxPrep review drafts and simulates an authority's acknowledgment. Simulation cannot become live filing through configuration.
+
+The service advertises exact year and rules pairs. TaxEngine 0.2.0 verifies the 2025 federal and California numeric worksheets for supported personal and partnership cases, alongside the 2026 estimates. Jurisdictions in the service information are the union across editions. Check `Rules.SupportsJurisdiction` for an individual year. The server cannot verify eligibility, original forms, supporting records or private interview answers. The CLI checks the edition before staging or approving. Receipt history remains available after rules change.
 
 ## Try the portable bundle
 
@@ -44,9 +46,37 @@ Review the displayed synthetic numbers and type the exact challenge interactivel
 - Use `cancel ID` before final approval. With `Filing__SimulateRejection=true` the simulated authority rejects new sends. Correct the draft and stage with a fresh request ID. Prior approvals do not transfer.
 - `changes [cursor]` reads up to 50 events for one account. Persist the cursor after processing. Re-read the current record before acting. If recovery exhausts its five attempts, the filer can use `reconcile ID` to look up a late acknowledgment. Unknown results stay locked. Never change a case ID or edit the ledger to override a lock.
 
+### Try a 2025 joint return
+
+With the same local operator and CLI variables, stage the bundled synthetic household. The two roles review the federal amounts independently. Wait for the simulated federal acceptance before starting California.
+
+```powershell
+$sample = './examples/family-2025.txt'
+$case = [guid]::NewGuid()
+$request = [guid]::NewGuid()
+$us = dotnet $client $origin ./private/stager.credential stage $case $request US $sample | ConvertFrom-Json
+dotnet $client $origin ./private/filer.credential approve $us.id $sample
+dotnet $client $origin ./private/spouse.credential approve $us.id $sample
+dotnet $client $origin ./private/stager.credential status $us.id
+```
+
+After `SimulatedAccepted`, reuse the household case and supply a fresh request ID for the state worksheet.
+
+```powershell
+$stateRequest = [guid]::NewGuid()
+$ca = dotnet $client $origin ./private/stager.credential stage $case $stateRequest CA $sample $us.id | ConvertFrom-Json
+dotnet $client $origin ./private/filer.credential approve $ca.id $sample
+dotnet $client $origin ./private/spouse.credential approve $ca.id $sample
+dotnet $client $origin ./private/stager.credential status $ca.id
+```
+
+The sample shows a federal overpayment of $8,382 and a California overpayment of $1,800. The example sends no money and contacts no agency.
+
 ## Build and test
 
-Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.12.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
+To include the annual agent output in the release checks, pass the Finance test output directories as `-PacketDirectory2025` for 2025 and `-PacketDirectory` for 2026. The 2025 journeys script the vision response, run TaxPrep through the public chat callback and submit the actual numeric results to a temporary loopback service. They cover two LLCs, both K-1s on the household, two rentals, two children, replay after restart and cross-year rejection.
+
+Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.28.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
 
 ```powershell
 dotnet build CSweet.TaxFilingService.slnx -c Release

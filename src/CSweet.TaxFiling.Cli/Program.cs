@@ -15,8 +15,7 @@ try
     using var client = new FilingClient(new Uri(address), key.Instance, key.Token,
         Environment.GetEnvironmentVariable("FILING_LOCAL_TEST") == "1");
     var info = await client.InfoAsync();
-    if (info.Mode != Protocol.Simulation || info.Protocol != Protocol.Version || info.Instance != key.Instance ||
-        !info.Editions.Contains("2026/" + Rules.Hash)) throw new InvalidDataException();
+    if (info.Mode != Protocol.Simulation || info.Protocol != Protocol.Version || info.Instance != key.Instance) throw new InvalidDataException();
     switch (command)
     {
         case "info": Print(info); break;
@@ -26,7 +25,7 @@ try
         case "reconcile": Print(await client.ReconcileAsync(Guid.Parse(rest.Single()))); break;
         case "stage" when rest.Length is 4 or 5:
         {
-            var packet = Load(rest[3], rest[2]);
+            var packet = LoadSupported(rest[3], rest[2]);
             var request = new StageRequest(Guid.Parse(rest[1]), Guid.Parse(rest[0]), packet,
                 rest.Length == 5 ? Guid.Parse(rest[4]) : null, true);
             var receipt = await client.StageAsync(request);
@@ -37,7 +36,7 @@ try
         case "approve" when rest.Length == 2:
         {
             var receipt = await client.ReadAsync(Guid.Parse(rest[0]));
-            var packet = Load(rest[1], receipt.Jurisdiction);
+            var packet = LoadSupported(rest[1], receipt.Jurisdiction);
             Check(receipt, packet);
             if (receipt.Phase != Phase.AwaitingApproval || !receipt.RequiredApprovals.Contains(key.Role) ||
                 receipt.Approved.Contains(key.Role) || Console.IsInputRedirected) throw new InvalidOperationException();
@@ -54,6 +53,13 @@ try
     }
     return 0;
 
+    ReviewPacket LoadSupported(string file, string area)
+    {
+        var packet = Load(file, area);
+        var key = FormattableString.Invariant($"{packet.Year}/{packet.Edition}");
+        if (!info.Editions.Contains(key) || !info.Jurisdictions.Contains(area)) throw new InvalidDataException();
+        return packet;
+    }
     void Check(Receipt receipt, ReviewPacket packet)
     {
         var draft = Rules.Check(packet);

@@ -40,7 +40,7 @@ if info['mode'] != 'SimulationOnly':
     raise ValueError('Unexpected mode')
 receipt = root / 'test-receipt'
 if action == 'submit':
-    packet = {'year': 2026, 'edition': info['editions'][0].split('/')[1], 'state': None, 'federal': [
+    packet = {'year': 2026, 'edition': next(e.split('/')[1] for e in info['editions'] if e.startswith('2026/')), 'state': None, 'federal': [
         '1040 status=1 1a=50510 1z=50510 2b=0 8=0 9=50510 10=0 11a=50510 11b=50510 12e=16100 12f=0 13a=0 14=16100 15=34410 16=3883 18=3883 19=0 21=0 22=3883 23=0 24a=3883 24c=3883 25a=10268 25b=0 25c=0 25d=10268 26=0 28=0 33=10268 34=6385']}
     record = call('submissions', {'requestId': str(uuid.uuid4()), 'caseId': str(uuid.uuid4()),
                                   'packet': packet, 'federalId': None, 'synthetic': True})

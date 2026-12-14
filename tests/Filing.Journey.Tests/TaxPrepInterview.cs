@@ -1,4 +1,5 @@
 using CSweet.Agent.SDK;
+using CSweet.TaxEngine;
 using CSweet.Agent.Testing;
 using CSweet.Agent.Finance.TaxPrep;
 using System.Text.Json;
@@ -20,7 +21,7 @@ internal sealed class TaxPrepInterview
             Task.FromResult<object>(new { executiveIds = new[] { user }, reviewerId = self }));
     }
 
-    public async Task<string> Say(string input)
+    public async Task<string> Say(string input, Guid? message = null, CommunicationAttachment[]? attachments = null)
     {
         // Reinstantiate the agent on every callback against retained platform state.
         var host = new AgentTestHost(new TaxPreparer(), platform,
@@ -30,8 +31,8 @@ internal sealed class TaxPrepInterview
         var result = await host.DeliverEventAsync(CommunicationEvents.MessageReceived, new
         {
             providerProfileId = Guid.Empty, conversationId = chat.ToString(), userId = user.ToString(),
-            message = input, currentMessageContent = input, messageId = turn, turnId = turn, attempt = 0,
-            attachments = Array.Empty<CommunicationAttachment>(),
+            message = input, currentMessageContent = input, messageId = message ?? turn, turnId = turn, attempt = 0,
+            attachments = attachments ?? [],
             context = new Dictionary<string, string> { [CommunicationMessageContextKeys.SenderOrganizationUserId] = user.ToString() }
         }, turn);
         Assert.True(result.Succeeded, result.Error);
@@ -46,6 +47,60 @@ internal sealed class TaxPrepInterview
     private async Task Enter(params string[] inputs)
     {
         foreach (var input in inputs) await Say(input);
+    }
+
+    public async Task<string> Entity2025(string alias, int share)
+    {
+        await Enter($"business 2025 {alias}", "interview", "entity partnership", "members 2", "states CA",
+            "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
+            "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
+            "guaranteed 0", "deductions 13=10000", "review owners", $"partner alpha {share} 0 0",
+            $"partner beta {20000-share} 0 0", "records checked");
+        var entity = await Say("official forms");
+        Assert.Contains("CA-LLC/1 alpha,beta", entity);
+        return entity;
+    }
+
+    public async Task<string> Household2025(string? north = null, string? south = null)
+    {
+        bool activities = north != null && south != null;
+        int wages = activities ? 120000 : 60000, withheld = activities ? 16500 : 6000;
+        // Script the model only. All parsing, confirmation, calculations and projections run through the public callback.
+        var text = JsonSerializer.Serialize(new
+        {
+            form = "W-2", taxYear = 2025, wages, withheld,
+            states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
+        });
+        platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream,
+            (_, _) => Task.FromResult<object>(new { text }));
+        await Enter("personal 2025", "filing joint");
+        var id = Guid.NewGuid();
+        var image = new CommunicationAttachment(Guid.NewGuid(), id, "private-example.jpg", "image/jpeg", 4096, new string('A', 64));
+        Assert.Contains("Proposal only", await Say("[personal 2025] read w2", id, [image]));
+        Assert.DoesNotContain("CSWEET-2025/1", await Say("form drafts"));
+        await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments {withheld} 0 0 0", "review none");
+        if (activities)
+        {
+            await Enter("interview", "jobs 1", "properties 2", "k1s 2");
+            foreach (var rental in new[] { "birch", "loft" })
+                foreach (var fact in new[] { "rent 24000", "rented 310", "personal 0", "repairs 1000", "interest 3000",
+                    "expenses 2000", "improvements 0", "building 110000 2024 5 prior sl 2500", "costs 9=600 16=1200 17=200", "confirm" })
+                    await Say($"rental {rental} {fact}");
+            static string Share(string entity) => DraftReader.Project(entity, "US").Federal
+                .First(row => row.StartsWith("K1 1=", StringComparison.Ordinal)).Split(' ')[1].Split('=')[1];
+            string a = Share(north!), b = Share(south!);
+            foreach (var (alias, owner, share) in new[] { ("north","primary",a), ("south","spouse",b) })
+                await Enter($"k1 {alias} {owner} 1065 {share} 0 0 0", $"k1 {alias} {owner} treatment passive passive",
+                    $"k1 {alias} {owner} confirm");
+            await Enter($"qbi simplified 0 {a} {b}", "qbi confirm");
+        }
+        await Enter("family 2 0", $"family earned {wages}", "family confirm");
+        if (!activities) await Say("eic eligible 2");
+        await Enter("resident CA standard 2", "state CA paid 1800", "records checked");
+        var result = await Say("official forms");
+        Assert.Contains(activities ? "CA-ROWS/1 birch,loft|north:primary,south:spouse|2" : "CA-W2/1 2", result);
+        return result;
     }
 
     public async Task<string> Draft(bool partnership, string entity = "north")

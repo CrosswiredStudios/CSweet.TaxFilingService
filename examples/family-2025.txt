@@ -1,0 +1,12 @@
+# 2025 form drafts · personal 2025
+Synthetic joint return for local simulation only. Do not file or sign.
+Tax rules · 2025 revision 7 · 16AEDFE852D4298E8286B253EF3738E0B515DCEDDF8F72C7731D7D9CD5DCC31B
+```text
+CSWEET-2025/1
+8812 1=60000 2d=0 3=60000 4=2 5=4400 6=0 7=0 8=4400 9=400000 10=0 11=0 12=4400 13=2946 14=2946 16a=1454 count=2 16b=3400 17=1454 18a=60000 19=57500 20=8625 27=1454
+1040 status=2 1a=60000 1z=60000 2b=0 8=0 9=60000 10=0 11a=60000 11b=60000 12e=31500 13b=0 14=31500 15=28500 16=2946 18=2946 19=2946 21=2946 22=0 23=0 24=0 25a=6000 25b=0 25c=0 25d=6000 26=0 28=1454 27a=928 32=2382 33=8382 34=8382
+END
+```
+## State worksheet · CA
+CSWEET-STATE/1 CA resident california STATE federal=60000 sub=0 add=0 agi=60000 deduction=11412 basis=48588 regular=750 credits=1256 health=0 other=0 tax=0 paid=1800 over=1800 due=0 wages=60000 withheld=1800 dependents=2 taxpayers=2
+End of review · personal 2025 · 1 state worksheets

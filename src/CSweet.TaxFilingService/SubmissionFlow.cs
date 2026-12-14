@@ -32,7 +32,8 @@ internal sealed class SubmissionFlow(Ledger ledger, Credentials identities, Time
                 if (request.FederalId is not Guid parent) throw new FilingError(409, "federal_required");
                 var federal = tx.ById(owner, parent);
                 if (federal.Receipt is not { Jurisdiction: "US", Phase: Phase.SimulatedAccepted } ||
-                    federal.Receipt.CaseId != request.CaseId || federal.FederalDigest != draft.FederalDigest)
+                    federal.Receipt.CaseId != request.CaseId || federal.Receipt.Year != request.Packet.Year ||
+                    federal.Edition != request.Packet.Edition || federal.FederalDigest != draft.FederalDigest)
                     throw new FilingError(409, "federal_mismatch");
             }
             else if (request.FederalId != null) throw new FilingError(400, "unexpected_parent");
@@ -51,7 +52,7 @@ internal sealed class SubmissionFlow(Ledger ledger, Credentials identities, Time
     internal static Receipt Expire(Ledger.Session tx, Entry entry, DateTimeOffset now)
     {
         var r = entry.Receipt;
-        if (r.Phase is Phase.AwaitingApproval or Phase.Queued && entry.Edition != Rules.Hash)
+        if (r.Phase is Phase.AwaitingApproval or Phase.Queued && !Rules.Supports(r.Year, entry.Edition))
             return tx.Save(entry with { Receipt = r with { Phase = Phase.Expired, Reason = "edition_changed" }, Due = null });
         // Match the millisecond precision of the durable due index.
         return r.Phase == Phase.AwaitingApproval && r.Expires.ToUnixTimeMilliseconds() <= now.ToUnixTimeMilliseconds()
