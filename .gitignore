@@ -399,3 +399,14 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+*.credential
+operator*.json
+*.db
+*.db-*
+*.pfx
+*.pem
+*.key
+private/
+artifacts/
+.env

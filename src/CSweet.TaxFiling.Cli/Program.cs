@@ -1,0 +1,88 @@
+using CSweet.TaxEngine;
+using CSweet.TaxFiling.Contracts;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+Console.Error.WriteLine("SIMULATION ONLY. Synthetic examples only. No tax return will be filed.");
+var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+{
+    WriteIndented = true, Converters = { new JsonStringEnumConverter<Phase>() }
+};
+try
+{
+    if (args is not [var address, var credentialFile, var command, .. var rest]) return Usage();
+    var key = JsonSerializer.Deserialize<Credential>(File.ReadAllBytes(credentialFile), options)!;
+    using var client = new FilingClient(new Uri(address), key.Instance, key.Token,
+        Environment.GetEnvironmentVariable("FILING_LOCAL_TEST") == "1");
+    var info = await client.InfoAsync();
+    if (info.Mode != Protocol.Simulation || info.Protocol != Protocol.Version || info.Instance != key.Instance ||
+        !info.Editions.Contains("2026/" + Rules.Hash)) throw new InvalidDataException();
+    switch (command)
+    {
+        case "info": Print(info); break;
+        case "changes": Print(await client.ChangesAsync(rest.Length == 0 ? 0 : long.Parse(rest.Single()))); break;
+        case "status": Print(await client.ReadAsync(Guid.Parse(rest.Single()))); break;
+        case "cancel": Print(await client.CancelAsync(Guid.Parse(rest.Single()))); break;
+        case "reconcile": Print(await client.ReconcileAsync(Guid.Parse(rest.Single()))); break;
+        case "stage" when rest.Length is 4 or 5:
+        {
+            var packet = Load(rest[3], rest[2]);
+            var request = new StageRequest(Guid.Parse(rest[1]), Guid.Parse(rest[0]), packet,
+                rest.Length == 5 ? Guid.Parse(rest[4]) : null, true);
+            var receipt = await client.StageAsync(request);
+            Check(receipt, packet);
+            Print(receipt);
+            break;
+        }
+        case "approve" when rest.Length == 2:
+        {
+            var receipt = await client.ReadAsync(Guid.Parse(rest[0]));
+            var packet = Load(rest[1], receipt.Jurisdiction);
+            Check(receipt, packet);
+            if (receipt.Phase != Phase.AwaitingApproval || !receipt.RequiredApprovals.Contains(key.Role) ||
+                receipt.Approved.Contains(key.Role) || Console.IsInputRedirected) throw new InvalidOperationException();
+            Print(receipt);
+            foreach (var line in packet.Federal) Console.WriteLine(line);
+            if (packet.State != null) Console.WriteLine(packet.State);
+            string challenge = $"SIMULATE {receipt.Digest[..12]}";
+            Console.WriteLine($"Review the synthetic figures above. As {key.Role} type {challenge} to approve this simulation.");
+            if (Console.ReadLine() != challenge) return 2;
+            Print(await client.ApproveAsync(receipt.Id, new(receipt.Digest, true)));
+            break;
+        }
+        default: return Usage();
+    }
+    return 0;
+
+    void Check(Receipt receipt, ReviewPacket packet)
+    {
+        var draft = Rules.Check(packet);
+        if (draft.Consent(key.Instance, key.Account, receipt.Id, receipt.CaseId, receipt.FederalId) != receipt.Digest ||
+            receipt.Form != draft.Form || receipt.Jurisdiction != draft.Jurisdiction || receipt.Year != packet.Year)
+            throw new InvalidDataException();
+    }
+    void Print<T>(T value) => Console.WriteLine(JsonSerializer.Serialize(value, options));
+}
+catch (FilingException ex) { Console.Error.WriteLine($"Request refused ({(int)ex.Status}, {ex.Code})."); return 1; }
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Check the server, credentials, command and synthetic review file ({e.GetType().Name}).");
+    return 1;
+}
+
+static ReviewPacket Load(string file, string area)
+{
+    if (new FileInfo(file).Length > 512000) throw new InvalidDataException();
+    return DraftReader.Project(File.ReadAllText(file), area);
+}
+static int Usage()
+{
+    Console.Error.WriteLine("""
+        CSweet.TaxFiling.Cli ORIGIN CREDENTIAL_FILE COMMAND
+          info | changes [cursor] | status ID | cancel ID | reconcile ID
+          stage CASE_GUID REQUEST_GUID US_OR_STATE SYNTHETIC_FILE [FEDERAL_ID]
+          approve ID SYNTHETIC_FILE
+        """);
+    return 2;
+}
+internal sealed record Credential(Guid Instance, Guid Account, string Role, string Token);

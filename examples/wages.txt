@@ -1,0 +1,14 @@
+# 2026 form drafts · personal 2026
+Incomplete review copy only. Do not file, sign or issue. This snapshot stays in chat. Regenerate after edits.
+Check the current instructions, missing lines, attachments, names, identifiers and elections offline. Blank fields are unresolved or outside this calculation.
+Tax rules · 2026 revision 1 · 34032594144975342783E3BA3828A6749C1550AD0DE0ED413066ADA5DE25C24D
+Form 1040 · single. Check age, blindness, dependents, income classifications, deduction eligibility, credit limits, AMT, NIIT and Additional Medicare Tax.
+Reconcile 10,268.00 USD of payments before the additional child credit.
+Federal payments · 25a 10,268.00 USD · 25b 0.00 USD · 25c 0.00 USD · 25d 10,268.00 USD · 26 0.00 USD.
+Download in Finance. The private ZIP contains federal PDF drafts and separate state worksheets.
+```text
+CSWEET-2026/1
+1040 status=1 1a=50510 1z=50510 2b=0 8=0 9=50510 10=0 11a=50510 11b=50510 12e=16100 12f=0 13a=0 14=16100 15=34410 16=3883 18=3883 19=0 21=0 22=3883 23=0 24a=3883 24c=3883 25a=10268 25b=0 25c=0 25d=10268 26=0 28=0 33=10268 34=6385
+END
+```
+End of review · personal 2026 · 0 state worksheets

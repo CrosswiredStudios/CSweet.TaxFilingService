@@ -1,0 +1,20 @@
+services:
+  filing:
+    image: ${FILING_IMAGE:-csweet-filing:0.1.0}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${FILING_BIND:-127.0.0.1}:${FILING_PORT:-8443}:8443"
+    volumes:
+      - ledger:/data
+      - ${FILING_SECRETS:-./private/server}:/run/secrets:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DOTNET_EnableDiagnostics: "0"
+volumes:
+  ledger: {}
