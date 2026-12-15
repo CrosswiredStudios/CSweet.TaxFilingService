@@ -4,6 +4,6 @@
     <ProjectReference Condition="'$(UseLocalFilingProjects)' == 'true'" Include="../../../CSweet.TaxFiling.Contracts/src/CSweet.TaxFiling.Contracts/CSweet.TaxFiling.Contracts.csproj" />
     <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxFiling.Contracts" Version="0.1.0" />
     <ProjectReference Condition="'$(UseLocalFilingProjects)' == 'true'" Include="../../../CSweet.TaxEngine/src/CSweet.TaxEngine/CSweet.TaxEngine.csproj" />
-    <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxEngine" Version="0.2.1" />
+    <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxEngine" Version="0.2.2" />
   </ItemGroup>
 </Project>
