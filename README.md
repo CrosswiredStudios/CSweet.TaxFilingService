@@ -4,7 +4,7 @@
 
 A single operator can run this service on its own network. It needs no C-Sweet account, public callback, external tax provider, inference service or C-Sweet cloud connection. A client chooses a specific origin and operator ID. The service opens a local SQLite database. It accepts the structured numbers from TaxPrep review drafts and simulates an authority's acknowledgment. Simulation cannot become live filing through configuration.
 
-The service advertises exact year and rules pairs. TaxEngine 0.2.0 verifies the 2025 federal and California numeric worksheets for supported personal and partnership cases, alongside the 2026 estimates. Jurisdictions in the service information are the union across editions. Check `Rules.SupportsJurisdiction` for an individual year. The server cannot verify eligibility, original forms, supporting records or private interview answers. The CLI checks the edition before staging or approving. Receipt history remains available after rules change.
+The service advertises exact year and rules pairs. TaxEngine 0.2.1 verifies the 2025 federal and California numeric worksheets for supported personal and partnership cases, alongside the 2026 estimates. Jurisdictions in the service information are the union across editions. Check `Rules.SupportsJurisdiction` for an individual year. The 2025 numeric checks include guaranteed service payments and the total of other deductions. The annual tax statements for individual members stay with the local Finance client. The server cannot verify eligibility, original forms, supporting records or private interview answers. The CLI checks the edition before staging or approving. Receipt history remains available after rules change.
 
 ## Try the portable bundle
 
@@ -76,7 +76,7 @@ The sample shows a federal overpayment of $8,382 and a California overpayment of
 
 To include the annual agent output in the release checks, pass the Finance test output directories as `-PacketDirectory2025` for 2025 and `-PacketDirectory` for 2026. The 2025 journeys script the vision response, run TaxPrep through the public chat callback and submit the actual numeric results to a temporary loopback service. They cover two LLCs, both K-1s on the household, two rentals, two children, replay after restart and cross-year rejection.
 
-Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.29.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
+Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.34.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
 
 ```powershell
 dotnet build CSweet.TaxFilingService.slnx -c Release

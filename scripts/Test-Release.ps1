@@ -10,7 +10,7 @@ $run = Join-Path $root "artifacts/release/$([guid]::NewGuid().ToString('N'))"
 $feed = Join-Path $run "packages"
 $cache = Join-Path $run "cache"
 [void][IO.Directory]::CreateDirectory($feed)
-$versions = [ordered]@{'CSweet.TaxFiling.Contracts'='0.1.0'; 'CSweet.TaxEngine'='0.2.0'}
+$versions = [ordered]@{'CSweet.TaxFiling.Contracts'='0.1.0'; 'CSweet.TaxEngine'='0.2.1'}
 $old2025 = $env:CSWEET_TEST_PACKET_2025_DIR
 $old = $env:CSWEET_TEST_PACKET_DIR
 $env:CSWEET_TEST_PACKET_DIR = if ($PacketDirectory) { (Resolve-Path $PacketDirectory).Path } else { $null }
