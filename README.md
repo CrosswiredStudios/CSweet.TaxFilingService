@@ -76,7 +76,7 @@ The sample shows a federal overpayment of $8,382 and a California overpayment of
 
 To include the annual agent output in the release checks, pass the Finance test output directories as `-PacketDirectory2025` for 2025 and `-PacketDirectory` for 2026. The 2025 journeys script the vision response, run TaxPrep through the public chat callback and submit the actual numeric results to a temporary loopback service. They cover two LLCs, both K-1s on the household, two rentals, two children, replay after restart and cross-year rejection.
 
-Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.28.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
+Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.29.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
 
 ```powershell
 dotnet build CSweet.TaxFilingService.slnx -c Release

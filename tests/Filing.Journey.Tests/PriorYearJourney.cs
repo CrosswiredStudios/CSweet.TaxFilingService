@@ -8,9 +8,11 @@ namespace Filing.Journey.Tests;
 public sealed class PriorYearJourney
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ConfirmedW2ToLinkedCaliforniaSimulationsSurvivesRestart(bool activities)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ConfirmedW2ToLinkedCaliforniaSimulationsSurvivesRestart(bool activities, bool employeeDeductions)
     {
         var agent = new TaxPrepInterview();
         await using var server = new SimulationServer();
@@ -67,20 +69,33 @@ public sealed class PriorYearJourney
             await SimulatePair(north, false);
             await SimulatePair(south, false);
         }
-        string household = await agent.Household2025(north, south);
+        string household = await agent.Household2025(north, south, employeeDeductions);
         var us = DraftReader.Project(household, "US");
-        Assert.Contains(activities ? "13a=4000 13b=0 14=35500 15=132500" : "28=1454 27a=928 32=2382 33=8382",
-            us.Federal.Single(r => r.StartsWith("1040 ")));
-        foreach (var (old, replacement) in activities
-            ? new[] { ("A14=1000","A14=500"), ("PAh=12000","PAh=11000"), ("B2=8000","B2=9000") }
-            : new[] { ("16b=3400","16b=3800"), ("27a=928","27a=929") })
+        var expected = (activities, employeeDeductions) switch
+        {
+            (true, true) => "13a=4000 13b=8000 14=43500 15=124500",
+            (true, false) => "13a=4000 13b=0 14=35500 15=132500",
+            (false, true) => "28=2347 27a=928 32=3275 33=9275",
+            _ => "28=1454 27a=928 32=2382 33=8382"
+        };
+        Assert.Contains(expected, us.Federal.Single(r => r.StartsWith("1040 ")));
+        List<(string, string)> changes = activities
+            ? [("A14=1000","A14=500"), ("PAh=12000","PAh=11000"), ("B2=8000","B2=9000")]
+            : [("16b=3400","16b=3800"), ("27a=928","27a=929")];
+        if (employeeDeductions)
+        {
+            Assert.Contains("44=8000", us.Federal.Single(r => r.StartsWith("S1A ")));
+            changes.AddRange([(" 8=6000 ", " 8=6001 "), (" 20=2000 ", " 20=2001 "),
+                ("44=8000", "44=8001"), ("13b=8000", "13b=8001")]);
+        }
+        foreach (var (old, replacement) in changes)
         {
             var edited = us with { Federal = us.Federal.Select(line => line.Replace(old, replacement)).ToArray() };
             Assert.NotEqual(us.Federal, edited.Federal);
             var bad = new StageRequest(Guid.NewGuid(), Guid.NewGuid(), edited, null, true);
             Assert.Equal("invalid_packet", (await Assert.ThrowsAsync<FilingException>(() => stager.StageAsync(bad))).Code);
         }
-        if (!activities)
+        if (!activities && !employeeDeductions)
         {
             var sample = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "family-2025.txt"));
             Assert.Equal(Rules.Check(DraftReader.Project(household, "CA")), Rules.Check(DraftReader.Project(sample, "CA")));

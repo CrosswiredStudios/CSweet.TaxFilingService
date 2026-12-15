@@ -61,7 +61,7 @@ internal sealed class TaxPrepInterview
         return entity;
     }
 
-    public async Task<string> Household2025(string? north = null, string? south = null)
+    public async Task<string> Household2025(string? north = null, string? south = null, bool employeeDeductions = false)
     {
         bool activities = north != null && south != null;
         int wages = activities ? 120000 : 60000, withheld = activities ? 16500 : 6000;
@@ -80,6 +80,12 @@ internal sealed class TaxPrepInterview
         Assert.DoesNotContain("CSWEET-2025/1", await Say("form drafts"));
         await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
             "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments {withheld} 0 0 0", "review none");
+        if (employeeDeductions)
+        {
+            await Enter("review children tips overtime", "magiadds 0", "tips 6000", "overtime 2000");
+            Assert.Contains("workpay", await Say("questions"));
+            await Enter("workpay single");
+        }
         if (activities)
         {
             await Enter("interview", "jobs 1", "properties 2", "k1s 2");
@@ -99,6 +105,7 @@ internal sealed class TaxPrepInterview
         if (!activities) await Say("eic eligible 2");
         await Enter("resident CA standard 2", "state CA paid 1800", "records checked");
         var result = await Say("official forms");
+        if (employeeDeductions) Assert.Contains("CA-WORK/1 single 6000 2000", result);
         Assert.Contains(activities ? "CA-ROWS/1 birch,loft|north:primary,south:spouse|2" : "CA-W2/1 2", result);
         return result;
     }
