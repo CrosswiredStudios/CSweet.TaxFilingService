@@ -1,5 +1,5 @@
 #requires -Version 7
-param([string]$Tag = "csweet-filing:0.3.0")
+param([string]$Tag = "csweet-filing:0.3.1")
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {

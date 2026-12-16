@@ -6,6 +6,8 @@ using System.Text.Json;
 
 namespace Filing.Journey.Tests;
 
+internal enum PaidMembers { Both, NorthOnly, Neither }
+
 internal sealed class TaxPrepInterview
 {
     private readonly Guid self = Guid.NewGuid(), user = Guid.NewGuid(), chat = Guid.NewGuid();
@@ -121,20 +123,22 @@ internal sealed class TaxPrepInterview
             "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
             "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
             $"guaranteed {payment}", $"deductions 13={9000-payment} 14=1000", "state CA annualtax 800",
-            "review owners", $"partner alpha 12000 {payment} 0", "partner beta 8000 0 0",
+            "review owners", payment == 0 ? "partner alpha 12000 0" : $"partner alpha 12000 {payment} 0", "partner beta 8000 0 0",
             $"partner alpha se {12000+payment} {(reallocate ? 21000 : 18000)}",
             reallocate ? "partner beta se 8000 9000" : "partner beta se 8000 12000",
             "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
             "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
             "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
-            "partner alpha closing f 120 active", "partner beta closing a 80 passive",
+            payment == 0 ? "partner alpha closing a 120 active" : "partner alpha closing f 120 active",
+            "partner beta closing a 80 passive",
             "balance cash 11000 26800 20000 400 300 600 500", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("|annual=480,320", reply);
+        if (payment == 0) Assert.Contains("K1 1=12000 4c=0 4a=0 4b=0", reply);
         return reply;
     }
 
-    internal async Task<string> LinkedHousehold(bool sameFiler, bool rentalIncome)
+    internal async Task<string> LinkedHousehold(bool sameFiler, bool rentalIncome, PaidMembers paid = PaidMembers.Both)
     {
         await ConfirmPhoto(120000, 16500);
         await Enter("interview", "jobs 1", "properties 2", "k1s 2");
@@ -142,14 +146,19 @@ internal sealed class TaxPrepInterview
             foreach (var fact in new[] { "rent 24000", "rented 180", "personal 0", "repairs 1000", "interest 3000",
                 "expenses 2000", "improvements 0", "costs 9=600 16=1200 17=200", "building 330000 2025 7", "confirm" })
                 await Say($"rental {rental} {fact}");
-        foreach (string key in new[] { "k1 north primary", "k1 south " + (sameFiler ? "primary" : "spouse") })
+        var selections = new[] {
+            ("k1 north primary", paid != PaidMembers.Neither),
+            ("k1 south " + (sameFiler ? "primary" : "spouse"), paid == PaidMembers.Both)
+        };
+        foreach (var (key, receivesPayment) in selections)
         {
             var preview = await Say(key + " preview alpha");
             var command = preview.Split("Next field · ")[^1].Trim();
             Assert.StartsWith(key + " import alpha ", command);
             Assert.Contains("Imported one unconfirmed", await Say(command));
-            Assert.EndsWith(key + " confirm services linked", await Say(key + " treatment nonpassive passive"));
-            await Say(key + " confirm services");
+            var confirm = key + (receivesPayment ? " confirm services" : " confirm");
+            Assert.EndsWith(confirm + " linked", await Say(key + " treatment nonpassive passive"));
+            await Say(confirm);
         }
         await Enter("sswages 120000", "spousewages 0");
         var proposal = await Say(rentalIncome
@@ -158,10 +167,17 @@ internal sealed class TaxPrepInterview
         Assert.Contains("Proposed deduction", proposal);
         string approval = proposal.Split("Next field · ")[^1].Trim();
         Assert.StartsWith("qbi confirm", approval);
-        await Enter(approval, "family 2 0", "family earned 146951", "family confirm",
+        var (earned, due) = paid switch
+        {
+            PaidMembers.Both => (146951, 4841),
+            PaidMembers.NorthOnly => (145092, 4668),
+            PaidMembers.Neither => (142304, 4409),
+            _ => throw new ArgumentOutOfRangeException(nameof(paid))
+        };
+        await Enter(approval, "family 2 0", $"family earned {earned}", "family confirm",
             "resident CA standard 2", "state CA paid 1800", "records checked");
         var reply = await Say("official forms");
-        Assert.Contains("due=4841", reply);
+        Assert.Contains($"due={due}", reply);
         return reply;
     }
 

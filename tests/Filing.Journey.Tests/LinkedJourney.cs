@@ -49,16 +49,31 @@ public sealed class LinkedJourney : IDisposable
     }
 
     [Theory]
+    [InlineData(false, true, "ordinary", "113.46")]
     [InlineData(false, false, "ocr-annual-household", "2959.42")]
     [InlineData(false, true, "rental-qbi", "1859.42")]
     [InlineData(true, true, "rental-allocate", "2409.42")]
     public async Task PhotoToLinkedLlcAndHouseholdReceipts(bool sameFiler, bool rentals, string sample, string due)
     {
         var agent = new TaxPrepInterview();
-        string north = FromRun("ocr-annual-north", await agent.ServiceLlc("north", 3000, false));
-        string south = FromRun(sameFiler ? "allocate-south" : "ocr-annual-south",
-            await agent.ServiceLlc("south", 2000, sameFiler));
-        string home = FromRun(sample, await agent.LinkedHousehold(sameFiler, rentals));
+        bool ordinary = sample == "ordinary";
+        string north = FromRun(ordinary ? "ordinary-north" : "ocr-annual-north",
+            await agent.ServiceLlc("north", ordinary ? 0 : 3000, false));
+        string south = FromRun(ordinary ? "ordinary-south" : sameFiler ? "allocate-south" : "ocr-annual-south",
+            await agent.ServiceLlc("south", ordinary ? 0 : 2000, sameFiler));
+        string home = FromRun(sample, await agent.LinkedHousehold(sameFiler, rentals,
+            ordinary ? PaidMembers.Neither : PaidMembers.Both));
+        if (ordinary)
+        {
+            Assert.DoesNotContain("|services=", home);
+            const string marker = "|earn=12000,12000";
+            Assert.Contains(marker, home);
+            foreach (var split in new[] { "0,0", "11999:1,0", "0,11999:1" })
+            {
+                Setup(home.Replace(marker, marker + "|services=" + split), north, south);
+                Assert.Throws<InvalidDataException>(() => LinkedPlan.Read(Plan));
+            }
+        }
         Assert.Contains("37=" + due, home);
         Setup(home, north, south, sameFiler ? "primary" : "spouse");
         var plan = LinkedPlan.Read(Plan);
@@ -116,6 +131,22 @@ public sealed class LinkedJourney : IDisposable
     }
 
     [Fact]
+    public async Task MixedMembersPreserveOrdinaryShareWithoutInventingServicePay()
+    {
+        var agent = new TaxPrepInterview();
+        var north = await agent.ServiceLlc("north", 3000, false);
+        var south = await agent.ServiceLlc("south", 0, false);
+        var home = await agent.LinkedHousehold(false, true, PaidMembers.NorthOnly);
+        const string split = "|services=12000:3000,0";
+        Assert.Contains(split, home);
+        Assert.Contains("37=1161.28", home);
+        Setup(home, north, south);
+        Assert.Equal(6, LinkedPlan.Read(Plan).ReturnCount);
+        Setup(home.Replace(split, "|services=12000:3000,11999:1"), north, south);
+        Assert.Throws<InvalidDataException>(() => LinkedPlan.Read(Plan));
+    }
+
+    [Fact]
     public async Task CorrectedMemberCannotReuseLinkedSnapshotOrStageHouseholdAfterRejection()
     {
         var agent = new TaxPrepInterview();
@@ -127,6 +158,10 @@ public sealed class LinkedJourney : IDisposable
         var other = await new TaxPrepInterview().ServiceLlc("south", 2000, false);
         Assert.Equal(Rules.Check(DraftReader.Project(south, "CA")), Rules.Check(DraftReader.Project(other, "CA")));
         void Invalid() => Assert.Throws<InvalidDataException>(() => LinkedPlan.Read(Plan));
+        const string services = "|services=12000:3000,12000:2000";
+        Assert.Contains(services, home);
+        Setup(home.Replace(services, ""), north, south, "primary");
+        Invalid();
         Setup(home, north, other, "primary"); // same taxable income, different code C
         Invalid();
         Setup(home, north, north, "primary");

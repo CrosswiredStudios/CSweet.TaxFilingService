@@ -52,7 +52,11 @@ internal static class CaliforniaMembers2025
         var owners = fields[1].Split(',');
         int count = owners.Length;
         Require(count == businesses.Length && Row(home, "CA-E/").Length != 0);
-        var services = Column(fields, "services", count);
+        // TaxPrep omits the column for an all-ordinary household. When
+        // present, each member without a service payment has a literal 0.
+        var services = fields.Any(f => f.StartsWith("services=", StringComparison.Ordinal))
+            ? Column(fields, "services", count) : null;
+        Require(services == null || services.Any(s => s != "0"));
         var annual = Column(fields, "annual", count);
         var earned = Column(fields, "earn", count);
         var gross = fields.Any(f => f.StartsWith("qbiGross=", StringComparison.Ordinal))
@@ -82,8 +86,9 @@ internal static class CaliforniaMembers2025
             var k1 = k1s[index];
             int income = ordinary[i] = Amount(k1, "1");
             int paid = Amount(k1, "4a");
-            Require(income > 0 && paid > 0 && Amount(k1, "4b") == 0 && Amount(k1, "4c") == paid &&
-                services[i] == FormattableString.Invariant($"{income}:{paid}") &&
+            string split = paid == 0 ? "0" : FormattableString.Invariant($"{income}:{paid}");
+            Require(income > 0 && Amount(k1, "4b") == 0 && Amount(k1, "4c") == paid &&
+                (services?[i] ?? "0") == split &&
                 se.Length == 2 && se[0] == earned[i] && Whole(earned[i]) == income + paid &&
                 Whole(se[1]) >= Whole(earned[i]) && statement.Length == 3 && Whole(statement[0]) == income &&
                 Detail("annual") == annual[i] && Amount(schedule, $"P{"ABCD"[i]}k") == income + paid);
