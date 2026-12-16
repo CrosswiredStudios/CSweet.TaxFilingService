@@ -129,11 +129,13 @@ internal sealed class TaxPrepInterview
             "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
             "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
             "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
-            payment == 0 ? "partner alpha closing a 120 active" : "partner alpha closing f 120 active",
+            // The manager worked in the business even when guaranteed pay was zero.
+            "partner alpha closing services 120 active",
             "partner beta closing a 80 passive",
             "balance cash 11000 26800 20000 400 300 600 500", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("|annual=480,320", reply);
+        Assert.Contains("|close=f:3600:120:active,a:2400:80:passive", reply);
         if (payment == 0) Assert.Contains("K1 1=12000 4c=0 4a=0 4b=0", reply);
         return reply;
     }
