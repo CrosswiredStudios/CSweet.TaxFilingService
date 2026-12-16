@@ -10,7 +10,7 @@ $run = Join-Path $root "artifacts/release/$([guid]::NewGuid().ToString('N'))"
 $feed = Join-Path $run "packages"
 $cache = Join-Path $run "cache"
 [void][IO.Directory]::CreateDirectory($feed)
-$versions = [ordered]@{'CSweet.TaxFiling.Contracts'='0.1.0'; 'CSweet.TaxEngine'='0.2.2'}
+$versions = [ordered]@{'CSweet.TaxFiling.Contracts'='0.1.0'; 'CSweet.TaxEngine'='0.2.2'; 'CSweet.TaxEngine.Calculations'='0.6.0'}
 $old2025 = $env:CSWEET_TEST_PACKET_2025_DIR
 $old = $env:CSWEET_TEST_PACKET_DIR
 $env:CSWEET_TEST_PACKET_DIR = if ($PacketDirectory) { (Resolve-Path $PacketDirectory).Path } else { $null }
@@ -25,9 +25,12 @@ function Invoke-FilingBuild {
 try {
     foreach ($name in $versions.Keys) {
         $version = $versions[$name]
-        $repo = Join-Path $Parent $name
+        $repo = Join-Path $Parent ($name -replace "\.Calculations$","")
         $out = Join-Path $run $name
-        Invoke-FilingBuild test "$repo/$name.slnx" @flags --artifacts-path $out --results-directory $run --logger trx
+        # The engine solution already covers the shared calculations project.
+        if ($name -ne 'CSweet.TaxEngine.Calculations') {
+            Invoke-FilingBuild test "$repo/$name.slnx" @flags --artifacts-path $out --results-directory $run --logger trx
+        }
         Invoke-FilingBuild pack "$repo/src/$name/$name.csproj" @flags --artifacts-path $out -o $feed
         $package = [IO.Compression.ZipFile]::OpenRead("$feed/$name.$version.nupkg")
         try {

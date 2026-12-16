@@ -65,21 +65,7 @@ internal sealed class TaxPrepInterview
     {
         bool activities = north != null && south != null;
         int wages = activities ? 120000 : 60000, withheld = activities ? 16500 : 6000;
-        // Script the model only. All parsing, confirmation, calculations and projections run through the public callback.
-        var text = JsonSerializer.Serialize(new
-        {
-            form = "W-2", taxYear = 2025, wages, withheld,
-            states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
-        });
-        platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream,
-            (_, _) => Task.FromResult<object>(new { text }));
-        await Enter("personal 2025", "filing joint");
-        var id = Guid.NewGuid();
-        var image = new CommunicationAttachment(Guid.NewGuid(), id, "private-example.jpg", "image/jpeg", 4096, new string('A', 64));
-        Assert.Contains("Proposal only", await Say("[personal 2025] read w2", id, [image]));
-        Assert.DoesNotContain("CSWEET-2025/1", await Say("form drafts"));
-        await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
-            "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments {withheld} 0 0 0", "review none");
+        await ConfirmPhoto(wages, withheld);
         if (employeeDeductions)
         {
             await Enter("review children tips overtime", "magiadds 0", "tips 6000", "overtime 2000");
@@ -108,6 +94,75 @@ internal sealed class TaxPrepInterview
         if (employeeDeductions) Assert.Contains("CA-WORK/1 single 6000 2000", result);
         Assert.Contains(activities ? "CA-ROWS/1 birch,loft|north:primary,south:spouse|2" : "CA-W2/1 2", result);
         return result;
+    }
+
+    private async Task ConfirmPhoto(int wages, int withheld)
+    {
+        // Script the model only. All parsing, confirmation, calculations and projections run through the public callback.
+        var text = JsonSerializer.Serialize(new
+        {
+            form = "W-2", taxYear = 2025, wages, withheld,
+            states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
+        });
+        platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream,
+            (_, _) => Task.FromResult<object>(new { text }));
+        await Enter("personal 2025", "filing joint");
+        var id = Guid.NewGuid();
+        var image = new CommunicationAttachment(Guid.NewGuid(), id, "private-example.jpg", "image/jpeg", 4096, new string('A', 64));
+        Assert.Contains("Proposal only", await Say("[personal 2025] read w2", id, [image]));
+        Assert.DoesNotContain("CSWEET-2025/1", await Say("form drafts"));
+        await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments {withheld} 0 0 0", "review none");
+    }
+
+    internal async Task<string> ServiceLlc(string alias, int payment, bool reallocate)
+    {
+        await Enter($"business 2025 {alias}", "interview", "entity partnership", "members 2", "states CA",
+            "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
+            "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
+            $"guaranteed {payment}", $"deductions 13={9000-payment} 14=1000", "state CA annualtax 800",
+            "review owners", $"partner alpha 12000 {payment} 0", "partner beta 8000 0 0",
+            $"partner alpha se {12000+payment} {(reallocate ? 21000 : 18000)}",
+            reallocate ? "partner beta se 8000 9000" : "partner beta se 8000 12000",
+            "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
+            "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
+            "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
+            "partner alpha closing f 120 active", "partner beta closing a 80 passive",
+            "balance cash 11000 26800 20000 400 300 600 500", "records checked");
+        var reply = await Say("official forms");
+        Assert.Contains("|annual=480,320", reply);
+        return reply;
+    }
+
+    internal async Task<string> LinkedHousehold(bool sameFiler, bool rentalIncome)
+    {
+        await ConfirmPhoto(120000, 16500);
+        await Enter("interview", "jobs 1", "properties 2", "k1s 2");
+        foreach (string rental in new[] { "birch", "loft" })
+            foreach (var fact in new[] { "rent 24000", "rented 180", "personal 0", "repairs 1000", "interest 3000",
+                "expenses 2000", "improvements 0", "costs 9=600 16=1200 17=200", "building 330000 2025 7", "confirm" })
+                await Say($"rental {rental} {fact}");
+        foreach (string key in new[] { "k1 north primary", "k1 south " + (sameFiler ? "primary" : "spouse") })
+        {
+            var preview = await Say(key + " preview alpha");
+            var command = preview.Split("Next field · ")[^1].Trim();
+            Assert.StartsWith(key + " import alpha ", command);
+            Assert.Contains("Imported one unconfirmed", await Say(command));
+            Assert.EndsWith(key + " confirm services linked", await Say(key + " treatment nonpassive passive"));
+            await Say(key + " confirm services");
+        }
+        await Enter("sswages 120000", "spousewages 0");
+        var proposal = await Say(rentalIncome
+            ? "qbi rentals 0 birch:" + (sameFiler ? "no" : "162") + " loft:162"
+            : "qbi linked 0");
+        Assert.Contains("Proposed deduction", proposal);
+        string approval = proposal.Split("Next field · ")[^1].Trim();
+        Assert.StartsWith("qbi confirm", approval);
+        await Enter(approval, "family 2 0", "family earned 146951", "family confirm",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        var reply = await Say("official forms");
+        Assert.Contains("due=4841", reply);
+        return reply;
     }
 
     public async Task<string> Draft(bool partnership, string entity = "north")

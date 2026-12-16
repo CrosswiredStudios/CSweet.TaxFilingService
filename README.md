@@ -1,6 +1,6 @@
 # CSweet.TaxFilingService
 
-**0.2.0 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
+**0.3.0 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
 
 A single operator can run this service on its own network. It needs no C-Sweet account, public callback, external tax provider, inference service or C-Sweet cloud connection. A client chooses a specific origin and operator ID. The service opens a local SQLite database. It accepts the structured numbers from TaxPrep review drafts and simulates an authority's acknowledgment. Simulation cannot become live filing through configuration.
 
@@ -72,11 +72,47 @@ dotnet $client $origin ./private/stager.credential status $ca.id
 
 The sample shows a federal overpayment of $8,382 and a California overpayment of $1,800. The example sends no money and contacts no agency.
 
+### Rehearse all six 2025 returns
+
+Use only synthetic drafts. `check-linked` runs offline without credentials. It compares one joint household and up to four California operating LLCs with one service member per LLC. For the tested case, take the three text files from the same 2025 Finance edition run with the linked Windows OCR test enabled. The following commands write a **new** plan. Run them once for this exercise.
+
+```powershell
+$plan = Join-Path $PacketDirectory2025 'simulation.json'
+if (Test-Path $plan) { throw 'Resume with the existing plan.' }
+@{
+  batch = [guid]::NewGuid()
+  household = 'forms-ocr-annual-household25.txt'
+  partnerships = @(
+    @{file='forms-ocr-annual-north25.txt'; member='alpha'; recipient='primary'}
+    @{file='forms-ocr-annual-south25.txt'; member='alpha'; recipient='spouse'}
+  )
+} | ConvertTo-Json | Set-Content -LiteralPath $plan
+$check = dotnet $client check-linked $plan | ConvertFrom-Json
+if ($LASTEXITCODE -or $check.returnCount -ne 6) { throw 'Recheck the six source returns.' }
+$digest = $check.digest
+```
+
+Use plain text filenames beside the plan, in household Schedule E order. Keep the batch UUID, plan digest and original files for restart. The local digest covers the order, member and filer choices, batch and all three normalized texts. Only numeric packets and opaque IDs go to the service. Each stage or approval reads the files again. To continue after an interruption use the **saved** digest.
+
+```powershell
+$rows = dotnet $client $origin ./private/stager.credential stage-linked $plan $digest | ConvertFrom-Json
+$rows | ForEach-Object { $_.source; $_.receipt }
+# Choose one pending receipt after checking its source and jurisdiction.
+$id = Read-Host 'Receipt ID to review'
+dotnet $client $origin ./private/filer.credential approve-linked $id $plan $digest
+# For a joint receipt the second reviewer also runs this with their own credential.
+dotnet $client $origin ./private/spouse.credential approve-linked $id $plan $digest
+```
+
+Repeat the stage command to resume. It never approves a receipt. LLC 1 and LLC 2 follow plan order. Each California simulation requires the accepted US simulation of the same case. The household waits for both LLC pairs. Six different `SimulatedAccepted` receipts complete the exercise. A rejection, cancellation or expiry leaves dependent steps on hold. Check the ledger and resolve prior attempts before a corrected exercise. Never change a batch ID to bypass a lock.
+
+Use the linked commands together. Standalone commands and the server cannot enforce this local cross-check. `CaliforniaMembers2025.Compare` checks positive ordinary income, guaranteed services, Schedule E, self-employment amounts, annual adjustments and the imported business rows of Form 8995. For a shared Schedule SE it checks code C and uses `MemberDeduction.Allocate` for each row. It cannot establish legal ownership, confirm the latest source documents, test rental eligibility or validate final agency submissions. Do not send any real data. To add another year, supply its reviewed projection and evidence in `LinkedPlan` and repeat the three `PhotoToLinkedLlcAndHouseholdReceipts` cases before enabling it.
+
 ## Build and test
 
 To include the annual agent output in the release checks, pass the Finance test output directories as `-PacketDirectory2025` for 2025 and `-PacketDirectory` for 2026. The 2025 journeys script the vision response, run TaxPrep through the public chat callback and submit the actual numeric results to a temporary loopback service. They cover two LLCs, both K-1s on the household, two rentals, two children, replay after restart and cross-year rejection.
 
-Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.34.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
+Use a .NET 10 SDK. The service and CLI need sibling checkouts named `CSweet.TaxEngine` and `CSweet.TaxFiling.Contracts`. The journey tests also need `CSweet.Agent.Finance.TaxPrep` version 0.45.0 and access to its SDK packages. Set the MSBuild property `TaxPrepRoot` for a different agent location.
 
 ```powershell
 dotnet build CSweet.TaxFilingService.slnx -c Release

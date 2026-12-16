@@ -4,7 +4,7 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     $output = Join-Path $PWD "artifacts/bundles/$([guid]::NewGuid().ToString('N'))"
     $bundle = Join-Path $output 'simulation'
-    $zip = Join-Path $output 'CSweet.FilingSimulation-0.2.0.zip'
+    $zip = Join-Path $output 'CSweet.FilingSimulation-0.3.0.zip'
     foreach ($project in @('CSweet.TaxFilingService', 'CSweet.TaxFiling.Cli')) {
         $sub = if ($project.EndsWith('.Cli')) {'cli'} else {'service'}
         dotnet publish "src/$project" -c Release --self-contained false -p:UseAppHost=false -o "$bundle/$sub"

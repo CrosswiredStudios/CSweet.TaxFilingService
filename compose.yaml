@@ -1,6 +1,6 @@
 services:
   filing:
-    image: ${FILING_IMAGE:-csweet-filing:0.2.0}
+    image: ${FILING_IMAGE:-csweet-filing:0.3.0}
     pull_policy: never
     restart: unless-stopped
     ports:

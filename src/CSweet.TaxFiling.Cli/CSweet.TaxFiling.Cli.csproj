@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Filing.Journey.Tests" />
     <ProjectReference Condition="'$(UseLocalFilingProjects)' == 'true'" Include="../../../CSweet.TaxFiling.Contracts/src/CSweet.TaxFiling.Contracts/CSweet.TaxFiling.Contracts.csproj" />
     <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxFiling.Contracts" Version="0.1.0" />
     <ProjectReference Condition="'$(UseLocalFilingProjects)' == 'true'" Include="../../../CSweet.TaxEngine/src/CSweet.TaxEngine/CSweet.TaxEngine.csproj" />
     <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxEngine" Version="0.2.2" />
+    <ProjectReference Condition="'$(UseLocalFilingProjects)' == 'true'" Include="../../../CSweet.TaxEngine/src/CSweet.TaxEngine.Calculations/CSweet.TaxEngine.Calculations.csproj" />
+    <PackageReference Condition="'$(UseLocalFilingProjects)' != 'true'" Include="CSweet.TaxEngine.Calculations" Version="0.6.0" />
   </ItemGroup>
 </Project>
