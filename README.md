@@ -1,6 +1,6 @@
 # CSweet.TaxFilingService
 
-**0.3.1 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
+**0.3.2 · Synthetic return simulator only. No IRS or state connection. Do not enter taxpayer data.**
 
 A single operator can run this service on its own network. It needs no C-Sweet account, public callback, external tax provider, inference service or C-Sweet cloud connection. A client chooses a specific origin and operator ID. The service opens a local SQLite database. It accepts the structured numbers from TaxPrep review drafts and simulates an authority's acknowledgment. Simulation cannot become live filing through configuration.
 
@@ -93,6 +93,8 @@ $digest = $check.digest
 ```
 
 To repeat the exercise without guaranteed payments, use `forms-ordinary25.txt`, `forms-ordinary-north25.txt` and `forms-ordinary-south25.txt` in a separate folder. Keep the two member and recipient choices above. Verify six returns before staging.
+
+TaxPrep 0.51.0 adds the confirmed LLC and filer order to the 2025 household draft when each filer uses a single linked Statement A. The client checks this order against Schedule E and the plan before staging any case. Existing drafts without this marker retain the earlier amount and recipient checks. A regenerated draft changes the digest. Keep any previous receipts and reconcile existing submissions before starting a new simulation.
 
 Use plain text filenames beside the plan, in household Schedule E order. Keep the batch UUID, plan digest and original files for restart. The local digest covers the order, member and filer choices, batch and all three normalized texts. Only numeric packets and opaque IDs go to the service. Each stage or approval reads the files again. To continue after an interruption use the **saved** digest.
 

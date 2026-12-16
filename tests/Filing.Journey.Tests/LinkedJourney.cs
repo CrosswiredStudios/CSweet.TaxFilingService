@@ -74,6 +74,22 @@ public sealed class LinkedJourney : IDisposable
                 Assert.Throws<InvalidDataException>(() => LinkedPlan.Read(Plan));
             }
         }
+        if (!rentals)
+        {
+            const string marker = "|qbiMembers=north:primary,south:spouse";
+            Assert.Contains(marker, home);
+            foreach (var bad in new[] { "|qbiMembers=south:spouse,north:primary", "|qbiMembers=north:primary",
+                "|qbiMembers=north:primary,south:primary", marker + marker, marker + "|qbiRent=birch:162,loft:no" })
+            {
+                Setup(home.Replace(marker, bad), north, south);
+                Assert.Throws<InvalidDataException>(() => LinkedPlan.Read(Plan));
+            }
+            Setup(home.Replace(marker, ""), north, south);
+            var old = LinkedPlan.Read(Plan);
+            Assert.Equal(6, old.ReturnCount);
+            Setup(home, north, south);
+            Assert.NotEqual(old.Digest, LinkedPlan.Read(Plan).Digest);
+        }
         Assert.Contains("37=" + due, home);
         Setup(home, north, south, sameFiler ? "primary" : "spouse");
         var plan = LinkedPlan.Read(Plan);

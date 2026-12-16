@@ -31,7 +31,9 @@ internal static class CaliforniaMembers2025
 
     private static string[] Column(string[] fields, string key, int count)
     {
-        var items = fields.Single(f => f.StartsWith(key + "=", StringComparison.Ordinal))[(key.Length + 1)..].Split(',');
+        var matches = fields.Where(f => f.StartsWith(key + "=", StringComparison.Ordinal)).ToArray();
+        Require(matches.Length == 1);
+        var items = matches[0][(key.Length + 1)..].Split(',');
         Require(items.Length == count);
         return items;
     }
@@ -61,6 +63,11 @@ internal static class CaliforniaMembers2025
         var earned = Column(fields, "earn", count);
         var gross = fields.Any(f => f.StartsWith("qbiGross=", StringComparison.Ordinal))
             ? Column(fields, "qbiGross", count) : null;
+        // Older drafts and manual worksheets carry no member-order marker.
+        // For a linked Statement A, validate the richer evidence before staging.
+        if (fields.Any(f => f.StartsWith("qbiMembers=", StringComparison.Ordinal)))
+            Require(gross == null && !fields.Any(f => f.StartsWith("qbiRent=", StringComparison.Ordinal)) &&
+                Column(fields, "qbiMembers", count).SequenceEqual(owners));
         var aliases = new string[count];
         var seen = new HashSet<string>();
         string Form(string name) => packet.Federal.Single(row => row.StartsWith(name + " ", StringComparison.Ordinal));
